@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام السجلات الإرشادية الشامل</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Tajawal', sans-serif; 
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tabs-container::-webkit-scrollbar { display: none; }
+        .tabs-container { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .form-input { @apply w-full px-3 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white text-sm; }
+        .form-label { @apply block text-xs font-bold text-gray-700 mb-1.5 mt-2; }
+        
+        .active-tab { @apply bg-emerald-600 text-white border-emerald-600 shadow-md; }
+        
+        .section-divider { @apply col-span-full bg-emerald-50 p-2 rounded border-r-4 border-emerald-600 my-2 text-emerald-800 font-bold text-xs; }
+        
+        .modal-animate { animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 flex flex-col h-screen overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-emerald-700 text-white shadow-md flex-none z-30">
+        <div class="px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="bg-white/20 p-1.5 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold">سجلاتي الإرشادية</h1>
+                    <p class="text-[10px] text-emerald-100 opacity-70">تم التحقق من كافة الفقرات</p>
+                </div>
+            </div>
+            <button onclick="openAddModal()" class="bg-white text-emerald-700 px-4 py-1.5 rounded-full font-bold text-xs shadow active:scale-95 transition-all">
+                + إضافة سجل
+            </button>
+        </div>
+        
+        <!-- Tabs for Mobile/Desktop (Horizontal Scroll) -->
+        <div class="bg-emerald-800/50 tabs-container overflow-x-auto whitespace-nowrap px-2 py-2 border-t border-emerald-600/30">
+            <div class="flex gap-2" id="navigationTabs">
+                <!-- Tabs injected by JS -->
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-slate-50 pb-20">
+        <div class="p-3 sticky top-0 bg-slate-50/95 backdrop-blur z-20 flex flex-col gap-2">
+            <div class="flex justify-between items-center px-1">
+                <h2 id="viewTitle" class="text-sm font-bold text-emerald-800 uppercase tracking-wide">سجل الحالة</h2>
+                <span id="recordCount" class="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold border border-emerald-200">0 سجل</span>
+            </div>
+            <div class="relative">
+                <input type="text" id="mainSearch" oninput="renderRecords()" placeholder="بحث في محتوى السجل..." 
+                    class="w-full bg-white border border-gray-200 rounded-xl py-2.5 pr-10 pl-4 shadow-sm text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <svg class="w-4 h-4 text-gray-400 absolute right-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+        </div>
+
+        <!-- Cards Container -->
+        <div id="cardsList" class="px-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <!-- Cards go here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="noData" class="hidden flex flex-col items-center justify-center py-20 text-gray-400">
+            <svg class="w-16 h-16 opacity-10 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+            <p class="text-sm font-medium">لا توجد سجلات في هذا القسم</p>
+        </div>
+    </main>
+
+    <!-- Modal Form (Full Screen on Mobile) -->
+    <div id="formModal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full sm:max-w-3xl sm:rounded-2xl rounded-t-3xl h-[92vh] sm:h-auto sm:max-h-[90vh] flex flex-col modal-animate shadow-2xl">
+            <!-- Modal Header -->
+            <div class="p-4 border-b border-gray-100 flex justify-between items-center flex-none">
+                <div class="flex flex-col">
+                    <h3 id="modalHeaderTitle" class="font-bold text-emerald-800 text-base">إضافة سجل</h3>
+                    <span class="text-[10px] text-gray-400">يرجى ملء كافة الفقرات المطلوبة</span>
+                </div>
+                <button onclick="closeModal()" class="p-2 text-gray-400 hover:bg-gray-100 rounded-full transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <!-- Modal Body -->
+            <div class="flex-1 overflow-y-auto p-4 bg-gray-50/50">
+                <form id="mainForm" onsubmit="event.preventDefault();">
+                    <input type="hidden" id="editId">
+                    <div id="formFields" class="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+                        <!-- Dynamic fields injected here -->
+                    </div>
+                </form>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 border-t bg-white flex gap-3 flex-none">
+                <button onclick="closeModal()" class="flex-1 py-3 text-gray-500 font-bold text-sm hover:bg-gray-50 rounded-xl transition-colors">إلغاء</button>
+                <button onclick="submitForm()" class="flex-[2] py-3 bg-emerald-600 text-white rounded-xl font-bold shadow-lg shadow-emerald-100 active:scale-95 transition-all">حفظ البيانات</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation -->
+    <div id="deleteConfirm" class="fixed inset-0 bg-black/50 z-[60] hidden flex items-center justify-center p-6 backdrop-blur-sm">
+        <div class="bg-white p-6 rounded-2xl w-full max-w-xs text-center shadow-2xl border border-gray-100">
+            <div class="w-12 h-12 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+            <h4 class="font-bold text-lg text-gray-800">حذف السجل؟</h4>
+            <p class="text-xs text-gray-500 mt-2">لا يمكن استرجاع البيانات بعد الحذف.</p>
+            <div class="mt-6 flex gap-2">
+                <button onclick="toggleDeleteModal(null)" class="flex-1 py-2 text-gray-400 font-bold text-sm">تراجع</button>
+                <button id="finalDeleteBtn" class="flex-1 py-2 bg-red-500 text-white rounded-lg font-bold text-sm shadow-lg shadow-red-100">نعم، احذف</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const REGISTER_TYPES = [
+            { id: 1, name: "سجل الحالة", icon: "📋" },
+            { id: 2, name: "مفتاح الحالة", icon: "🔑" },
+            { id: 3, name: "المتفوقين والموهوبين", icon: "⭐" },
+            { id: 4, name: "المتأخرين دراسياً", icon: "📉" },
+            { id: 5, name: "الطلبة الغائبين", icon: "🚫" },
+            { id: 6, name: "الحالة الصحية", icon: "🏥" },
+            { id: 7, name: "فاقدي الوالدين", icon: "🤲" },
+            { id: 8, name: "الإرشاد الفردي/الجمعي", icon: "👥" },
+            { id: 9, name: "الخطة السنوية", icon: "📅" },
+            { id: 10, name: "الخطة اليومية", icon: "📝" },
+            { id: 11, name: "النشاط اليومي", icon: "⚡" },
+            { id: 12, name: "سجل الفعاليات", icon: "📂" }
+        ];
+
+        let activeType = 1;
+        let records = JSON.parse(localStorage.getItem('guidance_pro_db_v2')) || [];
+        let deleteId = null;
+
+        function init() {
+            renderTabs();
+            renderRecords();
+        }
+
+        function renderTabs() {
+            const container = document.getElementById('navigationTabs');
+            container.innerHTML = REGISTER_TYPES.map(type => `
+                <button onclick="switchTab(${type.id})" class="px-5 py-2 rounded-full text-sm font-medium transition-all ${activeType === type.id ? 'active-tab' : 'text-emerald-100 hover:bg-emerald-700/50'}">
+                    ${type.icon} ${type.name}
+                </button>
+            `).join('');
+            document.getElementById('viewTitle').innerText = REGISTER_TYPES.find(t => t.id === activeType).name;
+        }
+
+        function switchTab(id) {
+            activeType = id;
+            renderTabs();
+            renderRecords();
+            document.getElementById('mainSearch').value = '';
+        }
+
+        function renderRecords() {
+            const container = document.getElementById('cardsList');
+            const query = document.getElementById('mainSearch').value.toLowerCase();
+            const filtered = records.filter(r => r.typeId === activeType && JSON.stringify(r.data).toLowerCase().includes(query));
+            
+            document.getElementById('recordCount').innerText = `${filtered.length} سجل`;
+            
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                document.getElementById('noData').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('noData').classList.add('hidden');
+
+            container.innerHTML = filtered.map(record => {
+                const title = record.data.student_name || record.data.session_title || record.data.activity || 'سجل جديد';
+                const sub = record.data.class_section || record.data.date || record.data.reg_date || '';
+                const img = record.data.student_image || null;
+
+                return `
+                    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3 transition-all hover:shadow-md">
+                        <div class="flex items-start gap-3">
+                            ${img ? `<img src="${img}" class="w-14 h-14 rounded-xl object-cover border border-emerald-50">` : 
+                                    `<div class="w-14 h-14 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xl">${title.charAt(0)}</div>`}
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-bold text-gray-800 text-sm truncate">${title}</h4>
+                                <p class="text-[10px] text-gray-400 mt-0.5">${sub}</p>
+                                ${record.data.type ? `<span class="inline-block mt-2 px-2 py-0.5 bg-gray-100 text-gray-500 text-[9px] rounded-full font-bold">نوع: ${record.data.type}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex gap-2 border-t border-gray-50 pt-3 mt-1">
+                            <button onclick="editRecord(${record.id})" class="flex-1 bg-emerald-50 text-emerald-700 py-2 rounded-xl text-[11px] font-bold active:scale-95 transition-transform flex items-center justify-center gap-1.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                عرض / تعديل
+                            </button>
+                            <button onclick="toggleDeleteModal(${record.id})" class="bg-red-50 text-red-400 p-2 rounded-xl active:bg-red-100">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- توليد نماذج السجلات مع كافة الفقرات ---
+        function getFieldsHTML(typeId, existingData = {}) {
+            const v = (key) => existingData[key] || '';
+            const input = (label, name, type='text') => `
+                <div class="mb-1"><label class="form-label">${label}</label><input type="${type}" name="${name}" value="${v(name)}" class="form-input"></div>`;
+            const area = (label, name, rows=2) => `
+                <div class="col-span-full mb-1"><label class="form-label">${label}</label><textarea name="${name}" rows="${rows}" class="form-input">${v(name)}</textarea></div>`;
+            const section = (title) => `<div class="section-divider">${title}</div>`;
+            const image = (label, name) => `
+                <div class="col-span-full border-2 border-dashed border-emerald-100 rounded-xl p-4 bg-emerald-50/20 text-center my-2">
+                    <label class="cursor-pointer block">
+                        <span class="text-xs font-bold text-emerald-800">${label}</span>
+                        <input type="file" accept="image/*" class="hidden" onchange="processImage(this, '${name}_preview', '${name}_input')">
+                        <div class="mt-2 text-[10px] text-emerald-600 bg-white border border-emerald-100 inline-block px-4 py-1.5 rounded-full shadow-sm">اختر صورة</div>
+                    </label>
+                    <input type="hidden" name="${name}" id="${name}_input" value="${v(name)}">
+                    <div id="${name}_preview" class="mt-2 flex justify-center">
+                        ${v(name) ? `<img src="${v(name)}" class="h-24 rounded shadow-md border border-white">` : ''}
+                    </div>
+                </div>`;
+
+            switch(parseInt(typeId)) {
+                case 1: // سجل الحالة (تم استيفاء كافة الفقرات)
+                    return `
+                        ${section('1. معلومات الهوية')}
+                        ${input('أ- رمز الطالب', 'student_code')}
+                        ${input('ب- تاريخ ميلاد الأم', 'mother_dob', 'date')}
+                        ${input('ت- رمز ولي الأمر', 'guardian_code')}
+                        ${input('ث- المهنة', 'profession')}
+                        ${input('ج- عدد أفراد الأسرة', 'family_count', 'number')}
+                        ${input('ح- عدد الإخوة', 'siblings_count', 'number')}
+                        ${input('خ- الترتيب بين إخوته', 'birth_order', 'number')}
+                        <div class="mb-1">
+                            <label class="form-label">د- يعيش الطالب مع</label>
+                            <select name="living_with" class="form-input">
+                                <option value="الوالدين" ${v('living_with')==='الوالدين'?'selected':''}>الوالدين</option>
+                                <option value="الوالد" ${v('living_with')==='الوالد'?'selected':''}>الوالد</option>
+                                <option value="الوالدة" ${v('living_with')==='الوالدة'?'selected':''}>الوالدة</option>
+                                <option value="أخرى" ${v('living_with')==='أخرى'?'selected':''}>أخرى</option>
+                            </select>
+                        </div>
+                        ${section('2. تاريخ تسجيل الحالة')}
+                        ${input('تاريخ تسجيل الحالة', 'reg_date', 'date')}
+                        ${section('3. مصدر الحالة')}
+                        <div class="col-span-full">
+                            <select name="source" class="form-input">
+                                <option value="ذاتية" ${v('source')==='ذاتية'?'selected':''}>ذاتية</option>
+                                <option value="الأسرة" ${v('source')==='الأسرة'?'selected':''}>الأسرة</option>
+                                <option value="المدير" ${v('source')==='المدير'?'selected':''}>المدير</option>
+                                <option value="المعلم" ${v('source')==='المعلم'?'selected':''}>المعلم</option>
+                                <option value="المرشد" ${v('source')==='المرشد'?'selected':''}>المرشد</option>
+                            </select>
+                        </div>
+                        ${section('4. نوع الحالة')}
+                        <div class="col-span-full">
+                            <select name="type" class="form-input">
+                                <option value="نفسية" ${v('type')==='نفسية'?'selected':''}>نفسية</option>
+                                <option value="تربوية" ${v('type')==='تربوية'?'selected':''}>تربوية</option>
+                                <option value="سوء تكيف" ${v('type')==='سوء تكيف'?'selected':''}>سوء تكيف</option>
+                                <option value="صحية" ${v('type')==='صحية'?'selected':''}>صحية</option>
+                                <option value="مادية" ${v('type')==='مادية'?'selected':''}>مادية</option>
+                            </select>
+                        </div>
+                        ${section('5. تواريخ المراجعة')}
+                        ${input('تاريخ المرة الأولى', 'rev_1', 'date')}
+                        ${input('تاريخ المرة الثانية', 'rev_2', 'date')}
+                        ${input('تاريخ المرة الثالثة', 'rev_3', 'date')}
+                        ${input('تاريخ المرة الرابعة', 'rev_4', 'date')}
+                        ${section('6. ملخص الحالة')}
+                        ${input('تاريخ الحالة الأولى', 'case_first_date', 'date')}
+                        ${area('ب- موجز عنها', 'case_summary')}
+                        ${section('7. البرنامج العلاجي')}
+                        ${area('أ- الهدف', 'treat_goal', 2)}
+                        ${area('ب- الإجراءات الإرشادية', 'treat_procedures', 3)}
+                        ${section('8. المتابعة')}
+                        ${area('ملاحظات التطور', 'follow_notes')}
+                        ${input('التاريخ والمتابعة', 'follow_date', 'date')}
+                        ${section('9. إغلاق الحالة')}
+                        ${input('تاريخ انتهاء الحالة', 'end_date', 'date')}
+                        ${input('عدد الجلسات', 'sessions_count', 'number')}
+                    `;
+                case 2: // مفتاح الحالة
+                    return `
+                        ${input('1. الرمز', 'code')}
+                        ${input('2. اسم الطالب', 'student_name')}
+                        ${input('3. الصف والشعبة', 'class_section')}
+                        ${input('4. نوع الحالة', 'type')}
+                        ${input('5. تاريخ المراجعة', 'review_date', 'date')}
+                        ${area('6. الملاحظات', 'notes')}
+                    `;
+                case 3: // المتفوقين
+                    return `
+                        ${image('صورة الطالب', 'student_image')}
+                        ${input('1. الاسم', 'student_name')}
+                        ${input('2. الصف والشعبة', 'class_section')}
+                        ${input('3. العنوان', 'address')}
+                        ${input('4. نوع الموهبة', 'talent_type')}
+                        ${area('5. الخدمات المقدمة', 'services')}
+                        ${area('6. التوجيه المهني', 'guidance')}
+                        ${area('7. المشكلات', 'problems')}
+                        ${area('8. السلوك التوافقي', 'behavior')}
+                        ${area('9. الإجراءات', 'procedures')}
+                        ${area('10. التقويم والمتابعة', 'evaluation')}
+                    `;
+                case 4: // المتأخرين
+                    return `
+                        ${input('1. الاسم', 'student_name')}
+                        ${input('2. الصف والشعبة', 'class_section')}
+                        ${input('3. نوع التأخر', 'delay_type')}
+                        ${area('4. سبب التأخر', 'reason')}
+                        ${area('5. الإجراءات', 'procedures')}
+                        ${area('6. التقويم والمتابعة', 'evaluation')}
+                    `;
+                case 5: // الغائبين
+                    return `
+                        ${input('1. الاسم', 'student_name')}
+                        ${input('2. الصف والشعبة', 'class_section')}
+                        <div class="col-span-full">
+                            <label class="form-label">3. نوع الغياب</label>
+                            <select name="absence_type" class="form-input">
+                                <option value="هروب" ${v('absence_type')==='هروب'?'selected':''}>هروب</option>
+                                <option value="تأخر" ${v('absence_type')==='تأخر'?'selected':''}>تأخر عن الدوام</option>
+                                <option value="بعذر" ${v('absence_type')==='بعذر'?'selected':''}>بعذر</option>
+                                <option value="بدون عذر" ${v('absence_type')==='بدون عذر'?'selected':''}>بدون عذر</option>
+                            </select>
+                        </div>
+                        ${area('4. سبب الغياب', 'reason')}
+                        ${area('5. الإجراءات', 'procedures')}
+                        ${area('6. التقويم والمتابعة', 'evaluation')}
+                    `;
+                case 6: // الحالة الصحية
+                    return `
+                        ${image('صورة الطالب', 'student_image')}
+                        ${input('1. الاسم', 'student_name')}
+                        ${input('2. الصف والشعبة', 'class_section')}
+                        ${input('3. العنوان', 'address')}
+                        ${input('4. الهاتف', 'phone', 'tel')}
+                        ${input('5. نوع المرض', 'disease_type')}
+                        ${area('6. تأثير المرض', 'impact')}
+                        ${area('7. الإجراءات', 'procedures')}
+                        ${area('8. المتابعة', 'evaluation')}
+                    `;
+                case 7: // فاقدي الوالدين
+                    return `
+                        ${image('صورة الطالب', 'student_image')}
+                        ${input('1. الاسم', 'student_name')}
+                        ${input('2. الصف والشعبة', 'class_section')}
+                        <div class="col-span-full">
+                            <label class="form-label">3. نوع الفقدان</label>
+                            <select name="loss_type" class="form-input">
+                                <option value="وفاة" ${v('loss_type')==='وفاة'?'selected':''}>وفاة</option>
+                                <option value="طلاق" ${v('loss_type')==='طلاق'?'selected':''}>طلاق</option>
+                                <option value="هجر" ${v('loss_type')==='هجر'?'selected':''}>هجر</option>
+                                <option value="أخرى" ${v('loss_type')==='أخرى'?'selected':''}>أخرى</option>
+                            </select>
+                        </div>
+                        ${input('4. يعيش مع', 'living_with')}
+                        ${input('5. ولي الأمر', 'guardian')}
+                        ${input('6. المستوى قبل الفقدان', 'level_before')}
+                        ${input('7. المستوى بعد الفقدان', 'level_after')}
+                        ${area('8. السلوك والمواظبة', 'behavior')}
+                        ${area('9. الإجراءات', 'procedures')}
+                        ${area('10. المتابعة', 'evaluation')}
+                    `;
+                case 8: // الإرشاد
+                    return `
+                        ${input('1. عنوان الجلسة', 'session_title')}
+                        ${area('2. الهدف العام', 'main_goal')}
+                        ${area('3. الأهداف الخاصة', 'sub_goals')}
+                        ${area('4. الأنشطة', 'activities')}
+                        ${input('5. المستفيد', 'beneficiary')}
+                        ${input('6. التاريخ', 'date', 'date')}
+                        ${area('7. المتابعة', 'evaluation')}
+                    `;
+                case 9: // الخطة السنوية
+                    return `
+                        <div class="col-span-full text-xs text-amber-600 bg-amber-50 p-2 rounded mb-2 font-bold">ملخص الخطة السنوية للأشهر:</div>
+                        ${['أيلول', 'تشرين 1', 'تشرين 2', 'كانون 1', 'كانون 2', 'شباط', 'آذار', 'نيسان', 'أيار'].map(m => input(`شهر ${m}`, `month_${m}`)).join('')}
+                    `;
+                case 10: // الخطة اليومية
+                case 11: // النشاط اليومي
+                    return `
+                        ${input('1. اليوم', 'day_name')}
+                        ${input('2. التاريخ', 'date', 'date')}
+                        ${area('3. النشاط', 'activity')}
+                        ${area('4. الهدف', 'goal')}
+                        ${area('5. الإجراءات', 'procedures')}
+                        ${input('6. الوقت', 'time', 'time')}
+                        ${input('7. المسؤول', 'responsible')}
+                    `;
+                case 12: // سجل الفعاليات
+                    return `
+                        ${area('1. التقرير الفصلي', 'report_quarter')}
+                        ${area('2. البحث السنوي', 'research_annual')}
+                        ${area('3. فعاليات أخرى', 'others')}
+                    `;
+                default:
+                    return `<div class="p-4 text-center text-gray-400">نموذج قيد التطوير</div>`;
+            }
+        }
+
+        function openAddModal() {
+            document.getElementById('editId').value = '';
+            document.getElementById('modalHeaderTitle').innerText = 'إضافة: ' + REGISTER_TYPES.find(t=>t.id === activeType).name;
+            document.getElementById('formFields').innerHTML = getFieldsHTML(activeType);
+            document.getElementById('formModal').classList.remove('hidden');
+        }
+
+        function editRecord(id) {
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+            document.getElementById('editId').value = record.id;
+            document.getElementById('modalHeaderTitle').innerText = 'تعديل السجل';
+            document.getElementById('formFields').innerHTML = getFieldsHTML(record.typeId, record.data);
+            document.getElementById('formModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('formModal').classList.add('hidden');
+            document.getElementById('mainForm').reset();
+        }
+
+        function submitForm() {
+            const form = document.getElementById('mainForm');
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+            const id = document.getElementById('editId').value;
+
+            if (id) {
+                const idx = records.findIndex(r => r.id == id);
+                records[idx].data = data;
+            } else {
+                records.push({ id: Date.now(), typeId: activeType, data });
+            }
+
+            localStorage.setItem('guidance_pro_db_v2', JSON.stringify(records));
+            closeModal();
+            renderRecords();
+        }
+
+        function processImage(input, previewId, hiddenId) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.src = e.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        const maxW = 300;
+                        const scale = maxW / img.width;
+                        canvas.width = maxW;
+                        canvas.height = img.height * scale;
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        const b64 = canvas.toDataURL('image/jpeg', 0.6);
+                        document.getElementById(hiddenId).value = b64;
+                        document.getElementById(previewId).innerHTML = `<img src="${b64}" class="h-24 rounded shadow-md border-2 border-white">`;
+                    }
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function toggleDeleteModal(id) {
+            deleteId = id;
+            document.getElementById('deleteConfirm').classList.toggle('hidden');
+        }
+
+        document.getElementById('finalDeleteBtn').onclick = () => {
+            if (deleteId) {
+                records = records.filter(r => r.id !== deleteId);
+                localStorage.setItem('guidance_pro_db_v2', JSON.stringify(records));
+                renderRecords();
+                toggleDeleteModal(null);
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
